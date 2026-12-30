@@ -80,8 +80,20 @@ class piper_tts extends module
         if (!isset($this->config['PIPER_BIN']) || trim($this->config['PIPER_BIN']) === '') {
             $this->config['PIPER_BIN'] = '/usr/local/bin/piper';
         }
+        $root = defined('ROOT') ? rtrim(ROOT, '/') : '';
+        // Старые установки держат модели в /opt/piper/voices. На чистой
+        // системе каталог движка создаётся в cms/piper (доступен www-data).
+        $fallbackModelsDir = ($root !== '' && !is_dir('/opt/piper') && is_dir($root . '/cms/piper/voices'))
+            ? $root . '/cms/piper/voices'
+            : '';
         if (!isset($this->config['MODELS_DIR']) || trim($this->config['MODELS_DIR']) === '') {
-            $this->config['MODELS_DIR'] = '/opt/piper/voices';
+            $this->config['MODELS_DIR'] = $fallbackModelsDir !== '' ? $fallbackModelsDir : '/opt/piper/voices';
+        } elseif ($this->config['MODELS_DIR'] === '/opt/piper/voices' && $fallbackModelsDir !== '') {
+            // Значение по умолчанию могло сохраниться до установки в cms/piper.
+            $this->config['MODELS_DIR'] = $fallbackModelsDir;
+            if (strpos((string)$this->config['MODEL'], '/opt/piper/voices/') === 0) {
+                $this->config['MODEL'] = $fallbackModelsDir . substr($this->config['MODEL'], strlen('/opt/piper/voices'));
+            }
         }
         // Пустая строка возможна: save в update_settings берёт значение через
         // gr(), а у gr() второй аргумент — это тип, не значение по умолчанию,
@@ -89,7 +101,7 @@ class piper_tts extends module
         if (!isset($this->config['MODEL']) || trim((string)$this->config['MODEL']) === '') {
             $this->config['MODEL'] = $this->isRemoteMode()
                 ? 'ru_RU-irina-medium'
-                : '/opt/piper/voices/ru_RU-irina-medium/ru_RU-irina-medium.onnx';
+                : $this->config['MODELS_DIR'] . '/ru_RU-irina-medium/ru_RU-irina-medium.onnx';
         }
         // MODEL хранится в форме, удобной текущему режиму: удалённому серверу —
         // имя голоса (он берёт его из списка /voices), локальному Piper — путь
@@ -117,8 +129,14 @@ class piper_tts extends module
         if (!isset($this->config['USE_CACHE'])) {
             $this->config['USE_CACHE'] = '1';
         }
-        if (!isset($this->config['CACHE_DIR'])) {
-            $this->config['CACHE_DIR'] = '/var/www/html/cms/cached/voice';
+        $root = defined('ROOT') ? rtrim(ROOT, '/') : '';
+        $defaultCacheDir = $root !== '' ? $root . '/cms/cached/voice' : '/var/www/html/cms/cached/voice';
+        if (!isset($this->config['CACHE_DIR']) || trim((string)$this->config['CACHE_DIR']) === '') {
+            $this->config['CACHE_DIR'] = $defaultCacheDir;
+        } elseif ($this->config['CACHE_DIR'] === '/var/www/html/cms/cached/voice' && $root !== '' && $root !== '/var/www/html') {
+            // Старое значение по умолчанию было зашито под /var/www/html и на
+            // другом ROOT давало ссылку /cms/cached/voice вне каталога сайта.
+            $this->config['CACHE_DIR'] = $defaultCacheDir;
         }
         if (!isset($this->config['CACHE_CLEANUP'])) {
             $this->config['CACHE_CLEANUP'] = '0';
@@ -219,10 +237,13 @@ class piper_tts extends module
         if ($php === null) $php = 'php';
         $user = function_exists('posix_geteuid') && function_exists('posix_getpwuid') && ($pw = @posix_getpwuid(posix_geteuid()))
             ? $pw['name'] : 'www-data';
+        $args = ' --base=' . escapeshellarg($this->engineBaseDir());
+        $modelsDir = isset($this->config['MODELS_DIR']) ? trim((string)$this->config['MODELS_DIR']) : '';
+        if ($modelsDir !== '') $args .= ' --models-dir=' . escapeshellarg($modelsDir);
         if (function_exists('posix_geteuid') && posix_geteuid() !== 0 && $this->haveTool('sudo')) {
-            return 'sudo -u ' . $user . ' ' . $php . ' ' . $script;
+            return 'sudo -u ' . $user . ' ' . $php . ' ' . $script . $args;
         }
-        return $php . ' ' . $script;
+        return $php . ' ' . $script . $args;
     }
 
     /**
@@ -258,15 +279,49 @@ class piper_tts extends module
         return array('installing', $log);
     }
 
-    /** Путь к исполняемому файлу piper (символическая ссылка после установки). */
+    /** Бинарник движка по умолчанию внутри каталога проекта (веб-установка). */
+    private function engineFallbackBin()
+    {
+        $root = defined('ROOT') ? rtrim(ROOT, '/') : '';
+        return $root !== '' ? $root . '/cms/piper/venv/bin/piper' : '';
+    }
+
+    /**
+     * Каталог движка для автоматической установки. Старые установки живут в
+     * /opt/piper; на чистой системе, где /opt недоступен www-data, движок
+     * ставится в cms/piper внутри корня MajorDoMo.
+     */
+    private function engineBaseDir()
+    {
+        $configured = trim((string)$this->config['PIPER_BIN']);
+        if ($configured !== '' && preg_match('#^(.*?)/venv/bin/piper$#', $configured, $m) && is_dir($m[1])) {
+            return rtrim($m[1], '/');
+        }
+        if (is_dir('/opt/piper')) return '/opt/piper';
+        $root = defined('ROOT') ? rtrim(ROOT, '/') : '';
+        if ($root !== '' && is_dir($root . '/cms') && is_writable($root . '/cms')) {
+            return $root . '/cms/piper';
+        }
+        return '/opt/piper';
+    }
+
+    /** Путь к исполняемому файлу piper: настройка, затем /usr/local/bin и cms/piper. */
     private function piperBinary()
     {
-        $bin = '/usr/local/bin/piper';
-        if (!is_file($bin)) {
-            $found = trim((string)@shell_exec('command -v piper 2>/dev/null'));
-            if ($found !== '') $bin = $found;
+        $configured = trim((string)$this->config['PIPER_BIN']);
+        if ($configured !== '' && !$this->isRemoteMode() && is_file($configured)) {
+            return $configured;
         }
-        return $bin;
+        $candidates = array('/usr/local/bin/piper');
+        $fallback = $this->engineFallbackBin();
+        if ($fallback !== '') $candidates[] = $fallback;
+        foreach ($candidates as $candidate) {
+            if (is_file($candidate)) return $candidate;
+        }
+        $found = trim((string)@shell_exec('command -v piper 2>/dev/null'));
+        if ($found !== '') return $found;
+        if ($configured !== '' && !$this->isRemoteMode()) return $configured;
+        return '/usr/local/bin/piper';
     }
 
     /**
@@ -431,7 +486,7 @@ class piper_tts extends module
      */
     private function sanitizeVoice($voice)
     {
-        $allowed = array('irina', 'denis', 'dmitri', 'ruslan', 'luka');
+        $allowed = array('irina', 'denis', 'dmitri', 'ruslan', 'natasha', 'luka');
         return in_array($voice, $allowed, true) ? $voice : null;
     }
 
@@ -585,6 +640,7 @@ class piper_tts extends module
             'denis'  => array('quality' => 'medium', 'repo' => 'rhasspy'),
             'dmitri' => array('quality' => 'medium', 'repo' => 'rhasspy'),
             'ruslan' => array('quality' => 'medium', 'repo' => 'rhasspy'),
+            'natasha'=> array('quality' => 'medium', 'repo' => 'rhasspy'),
             'luka'   => array('quality' => 'medium', 'repo' => 'luka'),
         );
 
@@ -634,12 +690,12 @@ class piper_tts extends module
                 curl_close($ch);
                 $connect = ($http >= 200 && $http < 300) ? 'connected' : 'not_connected';
             } else {
-                $connect = is_file('/usr/local/bin/piper') ? 'connected' : 'not_connected';
+                $connect = is_file($this->piperBinary()) ? 'connected' : 'not_connected';
             }
             list($attempt, ) = $this->installAttempt();
             if ($attempt == 'installing') {
                 $install = 'installing';
-            } elseif (is_file('/usr/local/bin/piper')) {
+            } elseif (is_file($this->piperBinary())) {
                 $install = 'installed';
             } elseif ($attempt == 'failed') {
                 $install = 'failed';
@@ -733,8 +789,15 @@ class piper_tts extends module
                 $this->fatal(LANG_PIPER_TTS_INVALID_MODEL);
             }
             $parentDir = dirname($modelDir);
-            exec('chown -R www-data:www-data ' . escapeshellarg($parentDir) . ' 2>/dev/null');
-            if (!is_dir($modelDir)) mkdir($modelDir, 0755, true);
+            if (!is_dir($parentDir) && !@mkdir($parentDir, 0755, true) && !is_dir($parentDir)) {
+                $this->fatal(LANG_PIPER_TTS_MODELS_DIR_NOT_WRITABLE);
+            }
+            if (!is_writable($parentDir)) {
+                $this->fatal(LANG_PIPER_TTS_MODELS_DIR_NOT_WRITABLE);
+            }
+            if (!is_dir($modelDir) && !@mkdir($modelDir, 0755, true) && !is_dir($modelDir)) {
+                $this->fatal(LANG_PIPER_TTS_MODELS_DIR_NOT_WRITABLE);
+            }
             $baseUrl = $this->getModelBaseUrl($voice, $quality);
             $files = array(
                 'ru_RU-' . $voice . '-' . $quality . '.onnx',
@@ -806,7 +869,6 @@ class piper_tts extends module
                 }
                 $cumBytes += filesize($dest);
             }
-            exec('chown -R www-data:www-data ' . escapeshellarg($modelDir) . ' 2>/dev/null');
             if (!$ok) {
                 exec('rm -rf ' . escapeshellarg($modelDir));
                 echo '<p style="color:red">' . LANG_PIPER_TTS_DOWNLOAD_ERROR . '</p>';
@@ -964,7 +1026,7 @@ class piper_tts extends module
             curl_close($ch);
             $out['CONNECT_STATUS'] = ($http >= 200 && $http < 300) ? '1' : '0';
         } else {
-            $out['CONNECT_STATUS'] = is_file('/usr/local/bin/piper') ? '1' : '0';
+            $out['CONNECT_STATUS'] = is_file($this->piperBinary()) ? '1' : '0';
         }
 
         list($attempt, ) = $this->installAttempt();
@@ -975,7 +1037,7 @@ class piper_tts extends module
         $healthy = true;
         if ($attempt == 'installing') {
             $out['INSTALL_STATUS'] = '2';
-        } elseif (is_file('/usr/local/bin/piper')) {
+        } elseif (is_file($this->piperBinary())) {
             $out['INSTALL_STATUS'] = '1';
             if (!$isRemote) {
                 $state = $this->piperEngineState();
@@ -2006,7 +2068,7 @@ EOD;
         if ($this->isRemoteMode()) {
             $ok = $this->synthesizeRemoteWithSilence($clean, $path);
         } else {
-            $bin = $this->config['PIPER_BIN'];
+            $bin = $this->piperBinary();
             $model = $this->config['MODEL'];
             $ls = $this->config['LENGTH_SCALE'];
             $ss = $this->config['SENTENCE_SILENCE'];
@@ -2210,9 +2272,14 @@ EOD;
         }
         @chmod($run, 0777);
 
-        $base = '/opt/piper';
+        $base = $this->engineBaseDir();
         $modelsDir = trim((string)$this->config['MODELS_DIR']);
         if ($modelsDir === '') $modelsDir = $base . '/voices';
+        if ($modelsDir === '/opt/piper/voices' && $base !== '/opt/piper' && !is_dir('/opt/piper/voices')) {
+            // Значение по умолчанию ещё не сохранялось пользователем: кладём
+            // голоса рядом с движком, куда www-data точно имеет доступ.
+            $modelsDir = $base . '/voices';
+        }
         $voice = 'irina-medium';
         $log = $run . '/install.log';
         $job = array('base' => $base, 'models_dir' => $modelsDir, 'voice' => $voice, 'log' => $log);
@@ -2308,26 +2375,36 @@ try {
     }
 }
 PHP;
-            file_put_contents($loaderPath, $loaderContent);
-            $log('install: created modules/prepend.php');
+            if (@file_put_contents($loaderPath, $loaderContent) === false) {
+                $log('install: failed to write modules/prepend.php');
+            } else {
+                $log('install: created modules/prepend.php');
+            }
         }
 
         // --- .htaccess ---
         if (file_exists($htaccessPath)) {
-            $htContent = file_get_contents($htaccessPath);
+            $htContent = @file_get_contents($htaccessPath);
+            if ($htContent === false) {
+                $log('install: cannot read .htaccess');
+            } else {
+                // Удалить старую прямую строку Piper, если осталась
+                $oldPiper = 'php_value auto_prepend_file ' . ROOT . 'modules/piper_tts/prepend.php';
+                $htContent = str_replace(array($oldPiper . "\r\n", $oldPiper . "\n", $oldPiper), '', $htContent);
 
-            // Удалить старую прямую строку Piper, если осталась
-            $oldPiper = 'php_value auto_prepend_file ' . ROOT . 'modules/piper_tts/prepend.php';
-            $htContent = str_replace(array($oldPiper . "\r\n", $oldPiper . "\n", $oldPiper), '', $htContent);
-
-            // Добавить строку с общим загрузчиком, если её нет
-            $line = 'php_value auto_prepend_file ' . $loaderPath;
-            if (strpos($htContent, 'modules/prepend.php') === false) {
-                $htContent = $line . "\n" . $htContent;
-                $log('install: added auto_prepend_file to .htaccess');
+                // Добавить строку с общим загрузчиком, если её нет
+                $line = 'php_value auto_prepend_file ' . $loaderPath;
+                if (strpos($htContent, 'modules/prepend.php') === false) {
+                    $htContent = $line . "\n" . $htContent;
+                    if (@file_put_contents($htaccessPath, $htContent) === false) {
+                        $log('install: failed to write .htaccess');
+                    } else {
+                        $log('install: added auto_prepend_file to .htaccess');
+                    }
+                } elseif (@file_put_contents($htaccessPath, $htContent) === false) {
+                    $log('install: failed to write .htaccess');
+                }
             }
-
-            file_put_contents($htaccessPath, $htContent);
         }
 
         parent::install();

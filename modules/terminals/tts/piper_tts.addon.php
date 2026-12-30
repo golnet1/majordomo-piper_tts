@@ -18,9 +18,13 @@ class piper_tts_addon extends tts_addon
         if ($this->cfg !== null) {
             return $this->cfg;
         }
+        $root = defined('ROOT') ? rtrim(ROOT, '/') : '';
+        $defaultModelsDir = ($root !== '' && !is_dir('/opt/piper') && is_dir($root . '/cms/piper/voices'))
+            ? $root . '/cms/piper/voices'
+            : '/opt/piper/voices';
         $this->cfg = array(
             'PIPER_BIN'        => '/usr/local/bin/piper',
-            'MODELS_DIR'       => '/opt/piper/voices',
+            'MODELS_DIR'       => $defaultModelsDir,
             'MODEL'            => 'ru_RU-irina-medium',
             'LENGTH_SCALE'     => '0.95',
             'SENTENCE_SILENCE' => '0.15',
@@ -40,6 +44,16 @@ class piper_tts_addon extends tts_addon
         // голоса после переключения из удалённого режима: терминалам нужно
         // собрать полный путь к .onnx, иначе Piper не найдёт модель.
         $this->cfg['MODEL'] = $this->resolveModelPath($this->cfg['MODEL']);
+        // Локальный бинарник мог быть поставлен в cms/piper (веб-установка
+        // без прав на /usr/local/bin): тогда /usr/local/bin/piper отсутствует.
+        if (!$this->isRemoteMode($this->cfg['PIPER_BIN']) && !is_file($this->cfg['PIPER_BIN'])) {
+            $candidates = array();
+            if ($root !== '') $candidates[] = $root . '/cms/piper/venv/bin/piper';
+            $candidates[] = '/usr/local/bin/piper';
+            foreach ($candidates as $candidate) {
+                if (is_file($candidate)) { $this->cfg['PIPER_BIN'] = $candidate; break; }
+            }
+        }
         return $this->cfg;
     }
 

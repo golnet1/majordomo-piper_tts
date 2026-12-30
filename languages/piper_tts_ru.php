@@ -37,6 +37,7 @@ $dictionary = array(
     'PIPER_TTS_DOWNLOADING_MODEL' => 'Загрузка модели %s (%s)',
     'PIPER_TTS_STARTING' => 'Начинаем...',
     'PIPER_TTS_DOWNLOAD_ERROR' => 'Ошибка загрузки',
+    'PIPER_TTS_MODELS_DIR_NOT_WRITABLE' => 'Директория моделей недоступна для записи',
     'PIPER_TTS_INVALID_MODEL' => 'Недопустимое имя голоса или качества модели',
     'PIPER_TTS_REMOTE_MODE_ERROR' => 'Команда недоступна: модуль работает в удалённом режиме',
     'PIPER_TTS_WS_STATUS' => 'Канал доставки в браузер',

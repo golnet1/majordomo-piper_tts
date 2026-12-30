@@ -37,6 +37,7 @@ $dictionary = array(
     'PIPER_TTS_DOWNLOADING_MODEL' => 'Downloading model %s (%s)',
     'PIPER_TTS_STARTING' => 'Starting...',
     'PIPER_TTS_DOWNLOAD_ERROR' => 'Download error',
+    'PIPER_TTS_MODELS_DIR_NOT_WRITABLE' => 'Models directory is not writable',
     'PIPER_TTS_INVALID_MODEL' => 'Invalid voice or quality name',
     'PIPER_TTS_REMOTE_MODE_ERROR' => 'Command unavailable: module runs in remote mode',
     'PIPER_TTS_WS_STATUS' => 'Browser delivery channel',
