@@ -45,7 +45,7 @@
 [#endif#][#endif#]
     </span>
     <span style="float:right;margin-top:4px;">
-        <button class="btn btn-primary btn-sm" data-toggle="modal" data-target="#piper_tts_about">О модуле&nbsp;&nbsp;<span class="glyphicon glyphicon-info-sign icon-white"></span></button>
+        <button class="btn btn-primary btn-sm" data-toggle="modal" data-target="#piper_tts_about"><#LANG_PIPER_TTS_ABOUT#>&nbsp;&nbsp;<span class="glyphicon glyphicon-info-sign icon-white"></span></button>
     </span>
 </h3>
 [#if IS_REMOTE=""#][#if ARCH_64="1"#]
@@ -84,10 +84,10 @@
 </div>
 [#inc about.html#]
 <script>
-// Общие помощники вкладок «Словарь» и «Настройки»: кодирование адреса и «Разбор».
+// Shared helpers for the Dictionary and Settings tabs: URL encoding and Explain.
 function piperB64(t){return btoa(unescape(encodeURIComponent(String(t)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');}
 function piperEl(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e;}
-// «Разбор»: какие свои правила сработали и как фраза будет прочитана.
+// Explain: which custom rules matched and how the phrase will be read.
 function piperExplain(params,box,st){
  if(st){st.style.color='';st.textContent='…';}
  var x=new XMLHttpRequest();
@@ -133,7 +133,7 @@ function installPiper(){
  setTimeout(piperShowLog,1500);
 }
 var piperLogTimer=null,piperLogUserClosed=false;
-// «Журнал установки»: первое нажатие раскрывает, повторное — сворачивает.
+// Install log: first click expands it, second click collapses it.
 function piperToggleLog(){
  var box=document.getElementById('piper_log_box');
  if(box.style.display!=='none'){
@@ -182,8 +182,8 @@ setInterval(function(){
   }else{
    piperSetDot('connect_status_dot','connect_status_text','#dc3545','#dc3545','<#LANG_PIPER_TTS_DISCONNECTED#>');
   }
-  // Синтез и доставка — независимые вещи: зелёная точка Piper не означает,
-  // что аудио дойдёт до вкладки, если WebSocket-сервер не поднят.
+  // Synthesis and delivery are independent: a green Piper dot does not mean
+  // audio will reach the tab when the WebSocket server is down.
   if(r.ws=='connected'){
    piperSetDot('ws_status_dot','ws_status_text','#28a745','#28a745','<#LANG_PIPER_TTS_WS_CONNECTED#>');
   }else{
@@ -193,8 +193,8 @@ setInterval(function(){
   var mh=document.getElementById('piper_manual');
   if(r.install=='installed'){
    piperSetDot('install_status_dot','install_status_text','#28a745','#28a745','<#LANG_PIPER_TTS_INSTALLED_TRUE#>');
-   // Кнопку обновления показываем только при новой версии движка или
-   // если локальный Piper перестал запускаться.
+   // Show the update button only when a newer engine version exists or
+   // when the local Piper stopped starting.
    if(ib){
     var needUpdate=(r.update===true||r.update===1||r.update=='1')||!(r.healthy===true||r.healthy===1||r.healthy=='1');
     if(needUpdate){ib.style.display='';ib.textContent='<#LANG_PIPER_TTS_UPDATE_PIPER#>';}

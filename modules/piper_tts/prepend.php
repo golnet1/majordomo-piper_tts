@@ -27,7 +27,10 @@ ob_start(function ($buffer) {
     // для этого файла нет Cache-Control, только Last-Modified + ETag.
     $jsFile = __DIR__ . '/../../templates/piper_tts/js/piper_tts.js';
     $jsVer = is_file($jsFile) ? (string)filemtime($jsFile) : (string)filemtime(__FILE__);
-    $script = '<script>if(window.top===window.self){var s=document.createElement("script");s.src="/templates/piper_tts/js/piper_tts.js?' . $jsVer . '";document.body.appendChild(s)}</script>';
+    $rootHtml = defined('ROOTHTML') ? rtrim(ROOTHTML, '/') . '/' : '/';
+    $scriptUrl = $rootHtml . 'templates/piper_tts/js/piper_tts.js?' . $jsVer;
+    $script = '<script>if(window.top===window.self){var s=document.createElement("script");s.src=' .
+        json_encode($scriptUrl) . ';document.body.appendChild(s)}</script>';
     if (($pos = stripos($buffer, '</body>')) !== false) {
         $buffer = substr_replace($buffer, $script . "\n</body>", $pos, 7);
     } else {

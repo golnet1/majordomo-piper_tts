@@ -110,7 +110,7 @@ function piperNeedTool($tool)
 /** Загрузка файла с повторами и докачкой (-C -). */
 function piperDownload($url, $dest)
 {
-    @mkdir(dirname($dest), 0777, true);
+    @mkdir(dirname($dest), 0755, true);
     $tmp = $dest . '.part';
     $rc = piperRun('curl -fSL --retry 3 --retry-delay 2 --connect-timeout 20 -C - -o ' .
         escapeshellarg($tmp) . ' ' . escapeshellarg($url));
@@ -124,54 +124,81 @@ function piperDownload($url, $dest)
 
 $isWindows = (DIRECTORY_SEPARATOR === '\\');
 $isRoot = function_exists('posix_geteuid') && posix_geteuid() === 0;
-$sudo = $isRoot ? 'sudo' : (piperNeedTool('sudo') ? 'sudo' : '');
+
+// sudo нужен только для установки системных пакетов; спрашивать пароль из
+// фонового веб-запроса нельзя, поэтому проверяем неинтерактивный доступ.
+$sudoApt = '';
+if (!$isRoot && piperNeedTool('sudo') !== '') {
+    $probe = @proc_open('sudo -n true', array(1 => array('file', '/dev/null', 'w'), 2 => array('file', '/dev/null', 'w')), $probePipes);
+    if (is_resource($probe)) {
+        $probeRc = @proc_close($probe);
+        if ($probeRc === 0) $sudoApt = 'sudo -n ';
+    }
+}
 
 try {
     if ($isWindows) {
         throw new Exception('установка движка поддерживается только на Linux');
     }
 
+    $runUser = function_exists('posix_geteuid') && function_exists('posix_getpwuid') && ($pw = @posix_getpwuid(posix_geteuid()))
+        ? $pw['name'] : get_current_user();
     piperSay('start ' . date('Y-m-d H:i:s'));
-    piperSay('user=' . get_current_user() . ' arch=' . @trim((string)@shell_exec('uname -m')) . ' base=' . $base);
+    piperSay('user=' . $runUser . ' arch=' . @trim((string)@shell_exec('uname -m')) . ' base=' . $base);
 
     if (piperNeedTool('apt-get') === '' && piperNeedTool('curl') === '') {
         throw new Exception('не найдены apt-get/curl — установите вручную');
     }
 
     piperSay('установка системных зависимостей...');
-    if (piperNeedTool('apt-get') !== '') {
-        $apt = $sudo !== '' ? $sudo . ' ' : '';
+    if (piperNeedTool('apt-get') !== '' && ($isRoot || $sudoApt !== '')) {
+        $apt = $isRoot ? '' : $sudoApt;
         piperRun($apt . 'env DEBIAN_FRONTEND=noninteractive apt-get update -qq');
         $rc = piperRun($apt . 'env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq ' .
             'curl ca-certificates python3 python3-venv');
         if ($rc !== 0) {
             piperSay('apt-get завершился с кодом ' . $rc . ' — продолжаем, если инструменты уже есть');
         }
+    } elseif (piperNeedTool('apt-get') !== '') {
+        piperSay('нет прав на установку системных пакетов — проверяю уже установленные');
     }
 
     $python = piperNeedTool('python3');
     if ($python === '') {
-        throw new Exception('не найден python3');
+        throw new Exception('не найден python3 (нужен Python 3.9+)');
+    }
+    $pyOk = trim((string)@shell_exec(escapeshellarg($python) . ' -c ' .
+        '"import sys; print(1 if sys.version_info >= (3, 9) else 0)" 2>/dev/null'));
+    if ($pyOk !== '1') {
+        // piper-tts требует Python >= 3.9. Ищем подходящую версию рядом.
+        foreach (array('python3.13', 'python3.12', 'python3.11', 'python3.10', 'python3.9') as $cand) {
+            $path = piperNeedTool($cand);
+            if ($path === '') continue;
+            $ok = trim((string)@shell_exec(escapeshellarg($path) . ' -c ' .
+                '"import sys; print(1 if sys.version_info >= (3, 9) else 0)" 2>/dev/null'));
+            if ($ok === '1') { $python = $path; $pyOk = '1'; break; }
+        }
+    }
+    if ($pyOk !== '1') {
+        $cur = trim((string)@shell_exec(escapeshellarg($python) . ' --version 2>&1'));
+        throw new Exception('piper-tts требует Python 3.9+, найден: ' . ($cur !== '' ? $cur : $python) .
+            '. Установите python3.9+ и python3-venv, затем повторите установку.');
     }
 
-    // Каталог движка мог остаться от прежней установки/попытки с владельцем
-    // root (например, после ручного запуска из консоли). Без правки владельца
-    // www-data не может создать в нём venv —«Permission denied».
-    $selfUser = function_exists('posix_geteuid') && function_exists('posix_getpwuid') && ($pw = @posix_getpwuid(posix_geteuid()))
-        ? $pw['name'] : null;
-    if (!is_dir($base)) {
-        if ($sudo !== '') piperRun($sudo . ' mkdir -p ' . escapeshellarg($base));
-        else @mkdir($base, 0777, true);
-    }
-    if (!is_writable($base) && $sudo !== '') {
-        piperSay('исправляю права на ' . $base . '...');
-        $owner = $selfUser !== null ? $selfUser : 'www-data';
-        piperRun($sudo . ' chown -R ' . escapeshellarg($owner) . ' ' . escapeshellarg($base));
-        piperRun($sudo . ' chmod -R u+rwX ' . escapeshellarg($base));
+    // Каталог движка мог остаться от прежней установки с владельцем root.
+    // Права существующих системных каталогов молча не меняем: если каталог
+    // недоступен для записи, честно останавливаемся и показываем команду.
+    $baseExisted = is_dir($base);
+    if (!$baseExisted) {
+        if (!@mkdir($base, 0755, true) && !is_dir($base)) {
+            throw new Exception('не удалось создать каталог ' . $base . ' — выберите доступный для записи каталог или создайте его вручную');
+        }
     }
     if (!is_writable($base)) {
         throw new Exception('каталог ' . $base . ' недоступен для записи (владелец: ' .
-            (is_dir($base) ? @decoct(@fileperms($base) & 0777) : 'нет') . ')');
+            (is_dir($base) ? @fileowner($base) : 'нет') . ', права: ' .
+            (is_dir($base) ? @decoct(@fileperms($base) & 0777) : 'нет') .
+            '). Создайте каталог от имени пользователя веб-сервера или укажите другой --base');
     }
 
     $venv = $base . '/venv';
@@ -179,15 +206,17 @@ try {
 
     if (!is_file($venvPy)) {
         piperSay('создание виртуального окружения...');
-        @mkdir('/var/tmp', 0777, true);
-        $rc = piperRun('env TMPDIR=/var/tmp ' . escapeshellarg($python) . ' -m venv ' . escapeshellarg($venv));
+        $tmpBase = (is_dir('/var/tmp') && is_writable('/var/tmp')) ? '/var/tmp' : sys_get_temp_dir();
+        $rc = piperRun('env TMPDIR=' . escapeshellarg($tmpBase) . ' ' . escapeshellarg($python) . ' -m venv ' . escapeshellarg($venv));
         if ($rc !== 0 || !is_file($venvPy)) {
-            throw new Exception('не удалось создать venv (код ' . $rc . ')');
+            throw new Exception('не удалось создать venv (код ' . $rc . '). Нужен пакет python3-venv');
         }
     }
 
     piperSay('установка piper-tts из PyPI (это может занять несколько минут)...');
-    $env = 'env TMPDIR=/var/tmp PIP_CACHE_DIR=/var/tmp/pipcache';
+    $tmpBase = (is_dir('/var/tmp') && is_writable('/var/tmp')) ? '/var/tmp' : sys_get_temp_dir();
+    $pipCache = $tmpBase . '/pipcache-' . getmypid();
+    $env = 'env TMPDIR=' . escapeshellarg($tmpBase) . ' PIP_CACHE_DIR=' . escapeshellarg($pipCache);
     piperRun($env . ' ' . escapeshellarg($venvPy) . ' -m pip install --upgrade pip -q');
     $rc = piperRun($env . ' ' . escapeshellarg($venvPy) . ' -m pip install --upgrade piper-tts');
     if ($rc !== 0) {
@@ -199,22 +228,23 @@ try {
         throw new Exception('после установки не найден ' . $piperBin);
     }
 
-    piperSay('создание ссылки /usr/local/bin/piper...');
-    $link = $sudo !== '' ? $sudo . ' ' : '';
-    piperRun($link . 'ln -sf ' . escapeshellarg($piperBin) . ' /usr/local/bin/piper');
+    // Ссылка в /usr/local/bin удобна, но не обязательна: модуль умеет брать
+    // бинарник из <base>/venv/bin/piper. Без root права системных каталогов
+    // не трогаем.
+    piperSay('ссылка /usr/local/bin/piper...');
+    if (is_writable('/usr/local/bin')) {
+        piperRun('ln -sf ' . escapeshellarg($piperBin) . ' /usr/local/bin/piper 2>/dev/null');
+        piperSay('  ссылка /usr/local/bin/piper обновлена');
+    } else {
+        piperSay('  /usr/local/bin недоступен для записи — модуль будет использовать ' . $piperBin);
+    }
 
     // Голос — необязательная часть: движок уже установлен и работоспособен,
     // а голоса можно догрузить во вкладке «Модели». Сбой загрузки голоса
     // не должен помечать всю установку как неудачную.
     piperSay('голос по умолчанию: ' . $voice);
     if (!is_dir($modelsDir)) {
-        if ($sudo !== '') piperRun($sudo . ' mkdir -p ' . escapeshellarg($modelsDir));
-        else @mkdir($modelsDir, 0777, true);
-    }
-    if (!is_writable($modelsDir) && $sudo !== '') {
-        $owner = $selfUser !== null ? $selfUser : 'www-data';
-        piperRun($sudo . ' chown -R ' . escapeshellarg($owner) . ' ' . escapeshellarg($modelsDir));
-        piperRun($sudo . ' chmod -R u+rwX ' . escapeshellarg($modelsDir));
+        @mkdir($modelsDir, 0755, true);
     }
     if (!is_writable($modelsDir)) {
         piperSay('  каталог голосов ' . $modelsDir . ' недоступен для записи — ' .
@@ -225,7 +255,7 @@ try {
         $vQuality = (isset($vParts[1]) && $vParts[1] !== '') ? $vParts[1] : 'medium';
         $vBase = 'ru_RU-' . $vName . '-' . $vQuality;
         $voiceDir = $modelsDir . '/' . $vBase;
-        @mkdir($voiceDir, 0777, true);
+        @mkdir($voiceDir, 0755, true);
         // Структура на Hugging Face: .../ru/ru_RU/<голос>/<качество>/ru_RU-<голос>-<качество>.onnx
         if ($vName === 'luka') {
             $modelBase = 'https://huggingface.co/superkeka/piper-tts-luka/resolve/main/ru/ru_RU/luka/' . $vQuality;
@@ -253,9 +283,10 @@ try {
         }
     }
 
-    if (!$isRoot && posix_geteuid() !== 0) {
-        piperRun($link . 'chown -R www-data:www-data ' . escapeshellarg($base) . ' 2>/dev/null || true');
-    } else {
+    // При установке от root свежесозданный каталог движка передаём www-data,
+    // чтобы веб-модуль мог обновлять движок и голоса. Существующие каталоги
+    // и пользовательские пути права не меняем.
+    if ($isRoot && !$baseExisted && function_exists('posix_getpwnam') && @posix_getpwnam('www-data')) {
         piperRun('chown -R www-data:www-data ' . escapeshellarg($base) . ' 2>/dev/null || true');
     }
 

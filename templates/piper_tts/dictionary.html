@@ -8,7 +8,7 @@
 #piper_dict .st-ord .btn{padding:0 5px;line-height:1.2;display:block}
 #piper_dict .st-type{font-size:12px;color:#666;white-space:nowrap}
 #piper_dict .st-note{font-size:12px;color:#666}
-/* Таблица словаря: 10 строк, дальше — прокрутка; шапка закреплена. */
+/* Dictionary table: 10 rows visible, then scrolling; header is sticky. */
 #piper_dict_scroll{max-width:100%;overflow:auto;border-bottom:1px solid #e5e5e5}
 #piper_dict_scroll thead th{position:sticky;top:0;background:#fff;z-index:2;box-shadow:inset 0 -1px 0 #ddd}
 #piper_rule_form{display:grid;grid-template-columns:1fr 1fr 190px;gap:8px;align-items:center}
@@ -72,7 +72,7 @@
 
  <h4><#LANG_PIPER_TTS_DICT_TRY#></h4>
  <div style="display:flex;gap:6px;flex-wrap:wrap">
-  <input type="text" class="form-control" id="piper_try" style="flex:1 1 300px" value="Умный дом: на кухне 23°C, влажность 45%.">
+  <input type="text" class="form-control" id="piper_try" style="flex:1 1 300px" value="<#LANG_PIPER_TTS_DICT_TRY_PHRASE#>">
   <button type="button" class="btn btn-default" onclick="piperDictPlay(document.getElementById('piper_try').value,document.getElementById('piper_try_status'));return false"><span class="glyphicon glyphicon-volume-up"></span> <#LANG_PIPER_TTS_DICT_PLAY#></button>
   <button type="button" class="btn btn-default" onclick="piperExplain('&t64='+piperB64(document.getElementById('piper_try').value),document.getElementById('piper_try_explain'),document.getElementById('piper_try_status'));return false"><span class="glyphicon glyphicon-search"></span> <#LANG_PIPER_TTS_EXPLAIN#></button>
  </div>
@@ -108,7 +108,7 @@ function piperDictCall(q,cb){
  x.onerror=function(){cb({ok:false,error:'HTTP'});};
  x.send();
 }
-// ▶ в словаре: сервер синтезирует фразу выбранным голосом с учётом правил.
+// Play in the dictionary: the server synthesizes the phrase with the selected voice and rules.
 function piperDictPlay(text,st){
  if(!/\S/.test(text||''))return;
  if(st){st.style.color='';st.textContent='…';}
@@ -159,7 +159,7 @@ function piperDictRender(r){
  });
  piperDictFit();
 }
-// Таблица словаря: 10 строк, дальше — прокрутка (шапка при этом закреплена).
+// Dictionary table: 10 rows, then scrolling (header stays sticky).
 function piperDictFit(){
  var w=document.getElementById('piper_dict_scroll'),tb=document.getElementById('piper_dict_body'),t=document.getElementById('piper_dict');
  if(!w||!tb||!t)return;
@@ -170,7 +170,7 @@ function piperDictFit(){
  w.style.maxHeight=h+'px';
 }
 window.addEventListener('resize',piperDictFit);
-// Пример для ▶ у правила: слово без «*», у регулярного выражения — замена.
+// Example for rule Play: the word without "*"; for a regex — the replacement.
 function piperRuleExample(x){
  if(x.type==='word')return x.pattern.replace(/\*+$/,'');
  if(x.type==='text')return x.pattern;
@@ -199,7 +199,7 @@ function piperRuleReset(){
 }
 function piperRuleSubmit(){
  var p=document.getElementById('sr_pattern').value,r=document.getElementById('sr_replacement').value;
- var q='rule_save&id='+piperRuleEdit+'&lang=ru&type='+document.getElementById('sr_type').value+
+ var q='rule_save&id='+piperRuleEdit+'&lang='+encodeURIComponent('<#DICT_LANG#>')+'&type='+document.getElementById('sr_type').value+
   '&p='+piperB64(p)+'&r='+piperB64(r)+'&n='+piperB64(document.getElementById('sr_note').value)+
   '&cs='+(document.getElementById('sr_cs').checked?1:0);
  piperDictCall(q,function(res){
@@ -207,7 +207,7 @@ function piperRuleSubmit(){
   piperRuleStatus('✓',false);piperRuleReset();
  });
 }
-// ▶ в форме: как прозвучит замена (для «Слова» — без «*»).
+// Play in the form: how the replacement will sound (for Word — without "*").
 function piperRulePlayForm(){
  var r=document.getElementById('sr_replacement').value.replace(/\*/g,'').replace(/\$\d+/g,'');
  if(!/\S/.test(r))r=document.getElementById('sr_pattern').value.replace(/\*+$/,'');
