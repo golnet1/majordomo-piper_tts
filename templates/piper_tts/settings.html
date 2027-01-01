@@ -34,17 +34,46 @@
    </div>
   </div>
   <div class="form-group">
-   <label class="control-label col-lg-4"><#LANG_PIPER_TTS_LENGTH_SCALE#></label>
+   <label class="control-label col-lg-4" for="piper_speed"><#LANG_PIPER_TTS_LENGTH_SCALE#></label>
    <div class="col-lg-6">
-    <input type="range" name="length_scale" min="0.5" max="1.5" step="0.01" value="[#LENGTH_SCALE#]" class="form-control" oninput="document.getElementById('lbl_length_scale').textContent=this.value" style="display:inline-block;width:calc(100% - 50px);vertical-align:middle">
-    <span id="lbl_length_scale" style="display:inline-block;width:40px;text-align:center;font-weight:bold">[#LENGTH_SCALE#]</span>
+    <input type="hidden" name="length_scale" id="piper_length_scale" value="[#LENGTH_SCALE#]">
+    <input type="range" id="piper_speed" min="0.67" max="2" step="0.01" value="[#SPEED#]" class="form-control" oninput="piperSpeedChanged(this.value)" style="display:inline-block;width:calc(100% - 64px);vertical-align:middle">
+    <span id="lbl_length_scale" style="display:inline-block;width:54px;text-align:center;font-weight:bold">[#SPEED#]×</span>
    </div>
   </div>
   <div class="form-group">
    <label class="control-label col-lg-4"><#LANG_PIPER_TTS_SENTENCE_SILENCE#></label>
    <div class="col-lg-6">
-    <input type="range" name="sentence_silence" min="0" max="0.5" step="0.01" value="[#SENTENCE_SILENCE#]" class="form-control" oninput="document.getElementById('lbl_sentence_silence').textContent=this.value" style="display:inline-block;width:calc(100% - 50px);vertical-align:middle">
+    <input type="range" name="sentence_silence" min="0" max="2" step="0.01" value="[#SENTENCE_SILENCE#]" class="form-control" oninput="document.getElementById('lbl_sentence_silence').textContent=this.value" style="display:inline-block;width:calc(100% - 50px);vertical-align:middle">
     <span id="lbl_sentence_silence" style="display:inline-block;width:40px;text-align:center;font-weight:bold">[#SENTENCE_SILENCE#]</span>
+   </div>
+  </div>
+  <div class="form-group">
+   <label class="control-label col-lg-4"><#LANG_PIPER_TTS_PAUSE_COMMA#></label>
+   <div class="col-lg-6">
+    <input type="range" name="pause_comma" min="0" max="1.5" step="0.01" value="[#PAUSE_COMMA#]" class="form-control" oninput="document.getElementById('lbl_pause_comma').textContent=this.value" style="display:inline-block;width:calc(100% - 50px);vertical-align:middle">
+    <span id="lbl_pause_comma" style="display:inline-block;width:40px;text-align:center;font-weight:bold">[#PAUSE_COMMA#]</span>
+   </div>
+  </div>
+  <div class="form-group">
+   <label class="control-label col-lg-4"><#LANG_PIPER_TTS_PAUSE_COLON#></label>
+   <div class="col-lg-6">
+    <input type="range" name="pause_colon" min="0" max="1.5" step="0.01" value="[#PAUSE_COLON#]" class="form-control" oninput="document.getElementById('lbl_pause_colon').textContent=this.value" style="display:inline-block;width:calc(100% - 50px);vertical-align:middle">
+    <span id="lbl_pause_colon" style="display:inline-block;width:40px;text-align:center;font-weight:bold">[#PAUSE_COLON#]</span>
+   </div>
+  </div>
+  <div class="form-group">
+   <label class="control-label col-lg-4"><#LANG_PIPER_TTS_PAUSE_DASH#></label>
+   <div class="col-lg-6">
+    <input type="range" name="pause_dash" min="0" max="2" step="0.01" value="[#PAUSE_DASH#]" class="form-control" oninput="document.getElementById('lbl_pause_dash').textContent=this.value" style="display:inline-block;width:calc(100% - 50px);vertical-align:middle">
+    <span id="lbl_pause_dash" style="display:inline-block;width:40px;text-align:center;font-weight:bold">[#PAUSE_DASH#]</span>
+   </div>
+  </div>
+  <div class="form-group">
+   <label class="control-label col-lg-4"><#LANG_PIPER_TTS_PAUSE_ELLIPSIS#></label>
+   <div class="col-lg-6">
+    <input type="range" name="pause_ellipsis" min="0" max="2" step="0.01" value="[#PAUSE_ELLIPSIS#]" class="form-control" oninput="document.getElementById('lbl_pause_ellipsis').textContent=this.value" style="display:inline-block;width:calc(100% - 50px);vertical-align:middle">
+    <span id="lbl_pause_ellipsis" style="display:inline-block;width:40px;text-align:center;font-weight:bold">[#PAUSE_ELLIPSIS#]</span>
    </div>
   </div>
   <div class="form-group">
@@ -57,8 +86,8 @@
   <div class="form-group">
    <label class="control-label col-lg-4" for="piper_test_text"><#LANG_PIPER_TTS_TEST#></label>
    <div class="col-lg-6">
-    <textarea id="piper_test_text" class="form-control" rows="2">В Москве сейчас около +9°C, пасмурно, ощущается как +7°. Ветер слабый (~1,5 м/с), влажность высокая (~86%). На сегодня: облачно, местами слабый дождь, днём +8…+11°.</textarea>
-    <button type="button" class="btn btn-default" style="margin-top:8px" onclick="piperTestSay();return false"><span class="glyphicon glyphicon-volume-up"></span> <#LANG_PIPER_TTS_TEST_BTN#></button>
+    <textarea id="piper_test_text" class="form-control piper-test-text" rows="4" style="resize:vertical;min-height:7em;max-width:100%"><#LANG_PIPER_TTS_TEST_PHRASE#></textarea>
+    <button type="button" id="piper_test_play_btn" class="btn btn-default" style="margin-top:8px" onclick="piperTestSay();return false"><span id="piper_test_play_icon" class="glyphicon glyphicon-volume-up"></span> <span id="piper_test_play_label"><#LANG_PIPER_TTS_TEST_BTN#></span></button>
     <button type="button" class="btn btn-default" style="margin-top:8px" onclick="piperTestExplain();return false"><span class="glyphicon glyphicon-search"></span> <#LANG_PIPER_TTS_EXPLAIN#></button>
     <div style="margin-top:6px"><span id="piper_test_status"></span></div>
     <div id="piper_test_explain"></div>
@@ -96,13 +125,44 @@
   <input type="submit" name="submit" value="<#LANG_UPDATE#>" class="btn btn-primary">
  </div>
   <script>
-  document.getElementById('lbl_length_scale').textContent=document.getElementsByName('length_scale')[0].value;
+  function piperSpeedChanged(v){
+   var sp=parseFloat(v); if(!(sp>0)) sp=1;
+   var ls=Math.max(0.5, Math.min(1.5, 1/sp));
+   var hidden=document.getElementById('piper_length_scale');
+   if(hidden) hidden.value=ls.toFixed(2);
+   var lbl=document.getElementById('lbl_length_scale');
+   if(lbl) lbl.textContent=sp.toFixed(2)+'×';
+  }
   document.getElementById('lbl_sentence_silence').textContent=document.getElementsByName('sentence_silence')[0].value;
+  document.getElementById('lbl_pause_comma').textContent=document.getElementsByName('pause_comma')[0].value;
+  document.getElementById('lbl_pause_colon').textContent=document.getElementsByName('pause_colon')[0].value;
+  document.getElementById('lbl_pause_dash').textContent=document.getElementsByName('pause_dash')[0].value;
+  document.getElementById('lbl_pause_ellipsis').textContent=document.getElementsByName('pause_ellipsis')[0].value;
   document.getElementById('lbl_lead_silence').textContent=document.getElementsByName('lead_silence')[0].value;
   </script>
   <script>
-  // «Проверка»: голос и параметры берём прямо со страницы — сохранять не обязательно.
-  var piperTestAudio=null;
+  // Test: voice and parameters are taken directly from this page — saving is optional.
+  var piperTestAudio=null, piperTestPlaying=false, piperTestLoading=false, piperTestXhr=null, piperTestSeq=0;
+  function piperTestText(){var ta=document.getElementById('piper_test_text');return ta?ta.value:'';}
+  function piperTestSetButton(active){
+   var icon=document.getElementById('piper_test_play_icon'), lbl=document.getElementById('piper_test_play_label');
+   if(icon) icon.className='glyphicon glyphicon-'+(active?'stop':'volume-up');
+   if(lbl) lbl.textContent=active?'<#LANG_PIPER_TTS_STOP_BTN#>':'<#LANG_PIPER_TTS_TEST_BTN#>';
+  }
+  function piperTestReset(clearStatus){
+   ++piperTestSeq;
+   if(piperTestXhr){try{piperTestXhr.abort();}catch(e){} piperTestXhr=null;}
+   if(piperTestAudio){try{piperTestAudio.pause();}catch(e){} piperTestAudio=null;}
+   piperTestPlaying=false; piperTestLoading=false;
+   piperTestSetButton(false);
+   if(clearStatus){var st=document.getElementById('piper_test_status'); if(st){st.className='';st.textContent='';}}
+  }
+  function piperTestFail(msg){
+   piperTestPlaying=false; piperTestLoading=false;
+   piperTestSetButton(false);
+   var st=document.getElementById('piper_test_status');
+   if(st){st.className='piper-inline-msg piper-text-danger';st.textContent=msg;}
+  }
   function piperTestParams(){
    var p='',m=document.getElementsByName('model')[0];
    if(m&&m.value)p+='&model='+encodeURIComponent(m.value);
@@ -110,26 +170,48 @@
    if(ls&&ls.value)p+='&length_scale='+encodeURIComponent(ls.value);
    var ss=document.getElementsByName('sentence_silence')[0];
    if(ss&&ss.value)p+='&sentence_silence='+encodeURIComponent(ss.value);
+   var pc=document.getElementsByName('pause_comma')[0];
+   if(pc&&pc.value)p+='&pause_comma='+encodeURIComponent(pc.value);
+   var pcl=document.getElementsByName('pause_colon')[0];
+   if(pcl&&pcl.value)p+='&pause_colon='+encodeURIComponent(pcl.value);
+   var pd=document.getElementsByName('pause_dash')[0];
+   if(pd&&pd.value)p+='&pause_dash='+encodeURIComponent(pd.value);
+   var pe=document.getElementsByName('pause_ellipsis')[0];
+   if(pe&&pe.value)p+='&pause_ellipsis='+encodeURIComponent(pe.value);
    var lsd=document.getElementsByName('lead_silence')[0];
    if(lsd&&lsd.value)p+='&lead_silence='+encodeURIComponent(lsd.value);
    return p;
   }
-  function piperTestText(){var ta=document.getElementById('piper_test_text');return ta?ta.value:'';}
   function piperTestSay(){
    var st=document.getElementById('piper_test_status');
+   if(piperTestPlaying||piperTestLoading){piperTestReset(true);return;}
    var text=piperTestText();
    if(!/\S/.test(text||''))return;
-   if(st){st.style.color='';st.textContent='…';}
+   piperTestReset(false);
+   piperTestLoading=true;
+   piperTestSetButton(true);
+   var seq=piperTestSeq;
+   if(st){st.className='piper-inline-msg';st.textContent='…';}
    var x=new XMLHttpRequest();
+   piperTestXhr=x;
    x.open('GET','/admin.php?action=piper_tts&cmd=test_say&t64='+piperB64(text)+piperTestParams()+'&_='+Date.now(),true);
-   x.onload=function(){var r=null;try{r=JSON.parse(x.responseText)}catch(e){}
-    if(!r||!r.ok){if(st){st.style.color='#dc3545';st.textContent='<#LANG_PIPER_TTS_TEST_FAIL#>'+(r&&r.error?': '+r.error:'');}return}
-    if(st)st.textContent='';
-    if(piperTestAudio)piperTestAudio.pause();
-    piperTestAudio=new Audio(r.audio);
-    var pr=piperTestAudio.play();
-    if(pr&&pr.catch)pr.catch(function(){if(st){st.style.color='#dc3545';st.textContent='<#LANG_PIPER_TTS_TEST_FAIL#>: '+r.audio;}});};
-   x.onerror=function(){if(st){st.style.color='#dc3545';st.textContent='<#LANG_PIPER_TTS_TEST_FAIL#>: HTTP';}};
+   x.onload=function(){
+    if(seq!==piperTestSeq)return;
+    piperTestLoading=false; piperTestXhr=null;
+    var r=null;try{r=JSON.parse(x.responseText)}catch(e){}
+    if(!r||!r.ok){piperTestFail('<#LANG_PIPER_TTS_TEST_FAIL#>'+(r&&r.error?': '+r.error:''));return;}
+    if(st){st.className='';st.textContent='';}
+    var audio=new Audio(r.audio);
+    piperTestAudio=audio; piperTestPlaying=true; piperTestSetButton(true);
+    audio.onended=function(){if(piperTestAudio===audio){piperTestPlaying=false;piperTestAudio=null;piperTestSetButton(false);}};
+    audio.onerror=function(){if(piperTestAudio===audio){piperTestFail('<#LANG_PIPER_TTS_TEST_FAIL#>: '+r.audio);}};
+    var pr=audio.play();
+    if(pr&&pr.catch)pr.catch(function(){if(piperTestAudio===audio)piperTestFail('<#LANG_PIPER_TTS_TEST_FAIL#>: '+r.audio);});
+   };
+   x.onerror=function(){
+    if(seq!==piperTestSeq)return;
+    piperTestFail('<#LANG_PIPER_TTS_TEST_FAIL#>: HTTP');
+   };
    x.send();
   }
   function piperTestExplain(){
@@ -138,5 +220,18 @@
    if(!/\S/.test(text||''))return;
    piperExplain('&t64='+piperB64(text)+piperTestParams(),box,st);
   }
+  (function(){
+   var ta=document.getElementById('piper_test_text');
+   if(!ta)return;
+   function grow(){
+    ta.style.height='auto';
+    var max=Math.max(120, Math.round(window.innerHeight*0.5));
+    ta.style.height=Math.min(Math.max(ta.scrollHeight+2, 96), max)+'px';
+    ta.style.overflowY=(ta.scrollHeight>=max?'auto':'hidden');
+   }
+   ta.addEventListener('input',grow);
+   window.addEventListener('resize',grow);
+   grow();
+  })();
   </script>
 </form>

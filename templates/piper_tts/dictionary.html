@@ -1,22 +1,40 @@
 <style>
 #piper_dict td,#piper_dict th{vertical-align:middle}
 #piper_dict td.st-txt{word-break:break-word}
-#piper_dict tr.st-off td.st-txt{color:#999;text-decoration:line-through}
-#piper_dict tr.st-bad td.st-txt{color:#c9302c}
+#piper_dict tr.st-off td.st-txt{color:var(--piper-muted);text-decoration:line-through}
+#piper_dict tr.st-bad td.st-txt{color:var(--piper-danger)}
 #piper_dict .st-act{white-space:nowrap;text-align:right}
 #piper_dict .st-act .btn{padding:2px 7px}
-#piper_dict .st-ord .btn{padding:0 5px;line-height:1.2;display:block}
-#piper_dict .st-type{font-size:12px;color:#666;white-space:nowrap}
-#piper_dict .st-note{font-size:12px;color:#666}
-/* Таблица словаря: 10 строк, дальше — прокрутка; шапка закреплена. */
-#piper_dict_scroll{max-width:100%;overflow:auto;border-bottom:1px solid #e5e5e5}
-#piper_dict_scroll thead th{position:sticky;top:0;background:#fff;z-index:2;box-shadow:inset 0 -1px 0 #ddd}
+#piper_dict .st-ord .btn{min-width:24px;min-height:24px;padding:2px 5px;line-height:1.2;display:block}
+#piper_dict .st-type{font-size:12px;color:var(--piper-muted);white-space:nowrap}
+#piper_dict .st-note{font-size:12px;color:var(--piper-muted)}
+/* Table: 10 rows visible, then scrolling; sticky header uses theme tokens. */
+#piper_dict_scroll{max-width:100%;overflow:auto;border-bottom:1px solid var(--piper-border);-webkit-overflow-scrolling:touch}
+#piper_dict_scroll thead th{position:sticky;top:0;background:var(--piper-surface);color:var(--piper-fg);z-index:2;box-shadow:inset 0 -1px 0 var(--piper-border)}
+#piper_rule_box .help-block{color:var(--piper-muted)}
 #piper_rule_form{display:grid;grid-template-columns:1fr 1fr 190px;gap:8px;align-items:center}
 #piper_rule_form .st-wide{grid-column:1/-1}
 #piper_rule_form .st-btns{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.piper-dict-empty{color:var(--piper-muted)}
 @media (max-width:767px){
  #piper_dict .st-hide-xs{display:none}
  #piper_rule_form{grid-template-columns:1fr}
+ #piper_dict_scroll{overflow-x:hidden}
+ #piper_dict,#piper_dict tbody{display:block;width:100%;min-width:0}
+ #piper_dict thead{display:none}
+ #piper_dict tbody tr{display:grid;grid-template-columns:34px 26px minmax(0,1fr);grid-template-areas:"ord chk pat" "ord chk rep" "act act act";gap:4px 6px;padding:8px 0;border-bottom:1px solid var(--piper-border)}
+ #piper_dict tbody td{display:block;border:0;padding:1px 0}
+ #piper_dict tbody td.st-ord{grid-area:ord;display:flex;flex-direction:column;align-items:center;gap:2px}
+ #piper_dict tbody td.st-check{grid-area:chk;padding-top:2px}
+ #piper_dict tbody td.st-pattern{grid-area:pat}
+ #piper_dict tbody td.st-replacement{grid-area:rep}
+ #piper_dict tbody td.st-pattern::before,#piper_dict tbody td.st-replacement::before{display:block;content:attr(data-label);font-size:11px;line-height:1.2;color:var(--piper-muted);text-transform:uppercase;letter-spacing:.02em}
+ #piper_dict tbody td.st-act{grid-area:act;display:flex;justify-content:flex-end;gap:8px;padding-top:6px;margin-top:2px;border-top:1px solid var(--piper-border)}
+ #piper_dict .st-act .btn{min-width:44px;min-height:44px;padding:8px 10px}
+ #piper_dict .st-ord .btn{min-width:34px;min-height:34px;padding:3px}
+ #piper_dict .st-act .btn+.btn,#piper_dict .st-ord .btn+.btn{margin-top:0;transform:none}
+ #piper_dict input[type=checkbox]{width:24px;height:24px}
+ #piper_dict tr.piper-dict-empty-row{display:block}
 }
 </style>
 <fieldset>
@@ -72,7 +90,7 @@
 
  <h4><#LANG_PIPER_TTS_DICT_TRY#></h4>
  <div style="display:flex;gap:6px;flex-wrap:wrap">
-  <input type="text" class="form-control" id="piper_try" style="flex:1 1 300px" value="Умный дом: на кухне 23°C, влажность 45%.">
+  <input type="text" class="form-control" id="piper_try" style="flex:1 1 300px" value="<#LANG_PIPER_TTS_DICT_TRY_PHRASE#>">
   <button type="button" class="btn btn-default" onclick="piperDictPlay(document.getElementById('piper_try').value,document.getElementById('piper_try_status'));return false"><span class="glyphicon glyphicon-volume-up"></span> <#LANG_PIPER_TTS_DICT_PLAY#></button>
   <button type="button" class="btn btn-default" onclick="piperExplain('&t64='+piperB64(document.getElementById('piper_try').value),document.getElementById('piper_try_explain'),document.getElementById('piper_try_status'));return false"><span class="glyphicon glyphicon-search"></span> <#LANG_PIPER_TTS_EXPLAIN#></button>
  </div>
@@ -108,20 +126,20 @@ function piperDictCall(q,cb){
  x.onerror=function(){cb({ok:false,error:'HTTP'});};
  x.send();
 }
-// ▶ в словаре: сервер синтезирует фразу выбранным голосом с учётом правил.
+// Play in the dictionary: the server synthesizes the phrase with the selected voice and rules.
 function piperDictPlay(text,st){
  if(!/\S/.test(text||''))return;
- if(st){st.style.color='';st.textContent='…';}
+ if(st){st.className='piper-inline-msg';st.textContent='…';}
  var x=new XMLHttpRequest();
  x.open('GET','/admin.php?action=piper_tts&cmd=test_say&t64='+piperB64(text)+'&_='+Date.now(),true);
  x.onload=function(){var r=null;try{r=JSON.parse(x.responseText)}catch(e){}
-  if(!r||!r.ok){if(st){st.style.color='#dc3545';st.textContent='<#LANG_PIPER_TTS_TEST_FAIL#>'+(r&&r.error?': '+r.error:'');}return}
-  if(st)st.textContent='';
+  if(!r||!r.ok){if(st){st.className='piper-inline-msg piper-text-danger';st.textContent='<#LANG_PIPER_TTS_TEST_FAIL#>'+(r&&r.error?': '+r.error:'');}return}
+  if(st){st.className='';st.textContent='';}
   if(piperPlayAudio)piperPlayAudio.pause();
   piperPlayAudio=new Audio(r.audio);
   var pr=piperPlayAudio.play();
-  if(pr&&pr.catch)pr.catch(function(){if(st){st.style.color='#dc3545';st.textContent='<#LANG_PIPER_TTS_TEST_FAIL#>: '+r.audio;}});};
- x.onerror=function(){if(st){st.style.color='#dc3545';st.textContent='<#LANG_PIPER_TTS_TEST_FAIL#>: HTTP';}};
+  if(pr&&pr.catch)pr.catch(function(){if(st){st.className='piper-inline-msg piper-text-danger';st.textContent='<#LANG_PIPER_TTS_TEST_FAIL#>: '+r.audio;}});};
+ x.onerror=function(){if(st){st.className='piper-inline-msg piper-text-danger';st.textContent='<#LANG_PIPER_TTS_TEST_FAIL#>: HTTP';}};
  x.send();
 }
 function piperBtn(icon,title,cls,fn){var b=piperEl('button','btn btn-xs '+(cls||'btn-default'));b.type='button';b.title=title;
@@ -129,21 +147,21 @@ function piperBtn(icon,title,cls,fn){var b=piperEl('button','btn btn-xs '+(cls||
 function piperDictRender(r){
  piperDict=r.rules;
  var tb=document.getElementById('piper_dict_body');tb.innerHTML='';
- if(!r.rules.length){var tr=piperEl('tr'),td=piperEl('td','',"<#LANG_PIPER_TTS_DICT_EMPTY#>");td.colSpan=7;td.style.color='#777';tr.appendChild(td);tb.appendChild(tr);}
+ if(!r.rules.length){var tr=piperEl('tr','piper-dict-empty-row'),td=piperEl('td','piper-dict-empty',"<#LANG_PIPER_TTS_DICT_EMPTY#>");td.colSpan=7;tr.appendChild(td);tb.appendChild(tr);}
  r.rules.forEach(function(x,i){
   var tr=piperEl('tr',(x.active?'':'st-off')+(x.valid?'':' st-bad'));
   var o=piperEl('td','st-ord');
   if(i>0)o.appendChild(piperBtn('chevron-up','<#LANG_PIPER_TTS_DICT_UP#>','btn-link',function(){piperDictCall('rule_move&dir=up&id='+x.id,function(){});}));
   if(i<r.rules.length-1)o.appendChild(piperBtn('chevron-down','<#LANG_PIPER_TTS_DICT_DOWN#>','btn-link',function(){piperDictCall('rule_move&dir=down&id='+x.id,function(){});}));
   tr.appendChild(o);
-  var c=piperEl('td'),cb=document.createElement('input');cb.type='checkbox';cb.checked=!!x.active;cb.style.margin='0';
+  var c=piperEl('td','st-check'),cb=document.createElement('input');cb.type='checkbox';cb.checked=!!x.active;cb.style.margin='0';
   cb.onchange=function(){piperDictCall('rule_toggle&id='+x.id+'&active='+(cb.checked?1:0),function(){});};
   c.appendChild(cb);tr.appendChild(c);
-  var p=piperEl('td','st-txt');var code=piperEl('code','',x.pattern);p.appendChild(code);
+  var p=piperEl('td','st-txt st-pattern');p.setAttribute('data-label','<#LANG_PIPER_TTS_DICT_WHAT#>');var code=piperEl('code','',x.pattern);p.appendChild(code);
   if(x.cs)p.appendChild(piperEl('span','st-type',' Aa'));
   if(!x.valid)p.title='<#LANG_PIPER_TTS_DICT_INVALID#>';
   tr.appendChild(p);
-  tr.appendChild(piperEl('td','st-txt',x.replacement===''?'—':x.replacement));
+  var rep=piperEl('td','st-txt st-replacement',x.replacement===''?'—':x.replacement);rep.setAttribute('data-label','<#LANG_PIPER_TTS_DICT_HOW#>');tr.appendChild(rep);
   tr.appendChild(piperEl('td','st-type st-hide-xs',PIPER_RULE_TYPES[x.type]||x.type));
   tr.appendChild(piperEl('td','st-note st-hide-xs',x.note));
   var a=piperEl('td','st-act');
@@ -159,24 +177,25 @@ function piperDictRender(r){
  });
  piperDictFit();
 }
-// Таблица словаря: 10 строк, дальше — прокрутка (шапка при этом закреплена).
+// Dictionary table: 10 rows, then scrolling (header stays sticky).
 function piperDictFit(){
  var w=document.getElementById('piper_dict_scroll'),tb=document.getElementById('piper_dict_body'),t=document.getElementById('piper_dict');
  if(!w||!tb||!t)return;
  w.style.maxHeight='';
+ if(window.innerWidth<=767){w.style.maxHeight='70vh';return;}
  if(tb.rows.length<=10)return;
  var h=(t.tHead?t.tHead.offsetHeight:0);
  for(var i=0;i<10&&i<tb.rows.length;i++)h+=tb.rows[i].offsetHeight;
  w.style.maxHeight=h+'px';
 }
 window.addEventListener('resize',piperDictFit);
-// Пример для ▶ у правила: слово без «*», у регулярного выражения — замена.
+// Example for rule Play: the word without "*"; for a regex — the replacement.
 function piperRuleExample(x){
  if(x.type==='word')return x.pattern.replace(/\*+$/,'');
  if(x.type==='text')return x.pattern;
  return x.replacement.replace(/\$\d+/g,'');
 }
-function piperRuleStatus(msg,bad){var s=document.getElementById('sr_status');s.style.color=bad?'#dc3545':'#28a745';s.textContent=msg||'';
+function piperRuleStatus(msg,bad){var s=document.getElementById('sr_status');s.className='piper-inline-msg '+(bad?'piper-text-danger':'piper-text-ok');s.textContent=msg||'';
  if(!bad&&msg)setTimeout(function(){if(s.textContent===msg)s.textContent='';},2500);}
 function piperRuleLoad(x){
  piperRuleEdit=x.id;
@@ -199,7 +218,7 @@ function piperRuleReset(){
 }
 function piperRuleSubmit(){
  var p=document.getElementById('sr_pattern').value,r=document.getElementById('sr_replacement').value;
- var q='rule_save&id='+piperRuleEdit+'&lang=ru&type='+document.getElementById('sr_type').value+
+ var q='rule_save&id='+piperRuleEdit+'&lang='+encodeURIComponent('<#DICT_LANG#>')+'&type='+document.getElementById('sr_type').value+
   '&p='+piperB64(p)+'&r='+piperB64(r)+'&n='+piperB64(document.getElementById('sr_note').value)+
   '&cs='+(document.getElementById('sr_cs').checked?1:0);
  piperDictCall(q,function(res){
@@ -207,7 +226,7 @@ function piperRuleSubmit(){
   piperRuleStatus('✓',false);piperRuleReset();
  });
 }
-// ▶ в форме: как прозвучит замена (для «Слова» — без «*»).
+// Play in the form: how the replacement will sound (for Word — without "*").
 function piperRulePlayForm(){
  var r=document.getElementById('sr_replacement').value.replace(/\*/g,'').replace(/\$\d+/g,'');
  if(!/\S/.test(r))r=document.getElementById('sr_pattern').value.replace(/\*+$/,'');

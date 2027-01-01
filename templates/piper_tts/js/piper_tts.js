@@ -137,7 +137,7 @@
         // Браузер блокирует автовоспроизведение без жеста пользователя;
         // раньше отказ просто проглатывался и звук не появлялся без причины.
         played.catch(function (err) {
-          warn('не удалось воспроизвести', err);
+          warn('playback failed', err);
           finish();
         });
       }
@@ -145,7 +145,7 @@
 
     audio.addEventListener('ended', finish, { once: true });
     audio.addEventListener('error', function () {
-      warn('ошибка загрузки ' + url);
+      warn('load error ' + url);
       finish();
     }, { once: true });
 

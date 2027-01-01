@@ -1,6 +1,11 @@
 <style>
   #model_table .label-status { display:inline-block; min-width:120px; text-align:center; }
   #model_table .btn-action { min-width:110px; }
+  @media (max-width:767px){
+    #model_table td,#model_table th{padding:6px 4px}
+    #model_table .label-status{min-width:0;padding:4px 6px}
+    #model_table .btn-action{min-width:0;padding:6px 10px;min-height:44px}
+  }
 </style>
 <script>
 function filterModels(){
@@ -21,7 +26,7 @@ function filterModels(){
 </script>
 <fieldset>
   <legend><#LANG_PIPER_TTS_MODEL_MANAGEMENT#></legend>
-  <table class="table table-striped table-hover" id="model_table">
+  <div class="table-responsive"><table class="table table-striped table-hover" id="model_table">
     <thead>
       <tr>
         <th><#LANG_PIPER_TTS_VOICE#></th>
@@ -52,5 +57,5 @@ function filterModels(){
       </tr>
 [#end AVAILABLE_MODELS#]
     </tbody>
-  </table>
+  </table></div>
 </fieldset>

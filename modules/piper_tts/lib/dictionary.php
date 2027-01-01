@@ -31,6 +31,13 @@ class PiperDictionary
         return explode(' ', self::TYPES);
     }
 
+    /** Локализованная строка модуля с запасным русским вариантом для CLI. */
+    private static function msg($key, $fallback)
+    {
+        $name = 'LANG_' . $key;
+        return defined($name) ? constant($name) : $fallback;
+    }
+
     /**
      * Строка без управляющих символов и табуляций. $trim = false — пробелы по
      * краям значимы (замена «°C» → « градусов» у типа «Любой текст»).
@@ -64,24 +71,24 @@ class PiperDictionary
      */
     public static function validate($type, $pattern, $replacement)
     {
-        if (!in_array($type, self::types(), true)) return 'неизвестный тип правила';
-        if (trim($pattern) === '') return 'пустое «Что»';
-        if (self::len($pattern) > self::MAX_LEN || self::len($replacement) > self::MAX_LEN) return 'не длиннее ' . self::MAX_LEN . ' символов';
+        if (!in_array($type, self::types(), true)) return self::msg('PIPER_TTS_DICT_ERR_TYPE', 'неизвестный тип правила');
+        if (trim($pattern) === '') return self::msg('PIPER_TTS_DICT_ERR_EMPTY', 'пустое «Что»');
+        if (self::len($pattern) > self::MAX_LEN || self::len($replacement) > self::MAX_LEN) return sprintf(self::msg('PIPER_TTS_DICT_ERR_LENGTH', 'не длиннее %d символов'), self::MAX_LEN);
         if ($type === 'word') {
             $base = rtrim($pattern, '*');
-            if ($base === '' || strpos($base, '*') !== false) return '«*» — только в конце слова';
-            if (!preg_match('/^[' . self::W . ']/u', $base)) return 'слово должно начинаться с буквы или цифры (для знаков — тип «Любой текст»)';
+            if ($base === '' || strpos($base, '*') !== false) return self::msg('PIPER_TTS_DICT_ERR_STAR', '«*» — только в конце слова');
+            if (!preg_match('/^[' . self::W . ']/u', $base)) return self::msg('PIPER_TTS_DICT_ERR_START', 'слово должно начинаться с буквы или цифры (для знаков — тип «Любой текст»)');
         }
         // «+» в замене — отметка ударения: только перед гласной (д+ома), иначе
         // она прозвучит как есть.
-        if (preg_match('/\+(?![аеёиоуыэюяАЕЁИОУЫЭЮЯ])/u', $replacement)) return '«+» ставится прямо перед ударной гласной: д+ома, +Яндекс';
+        if (preg_match('/\+(?![аеёиоуыэюяАЕЁИОУЫЭЮЯ])/u', $replacement)) return self::msg('PIPER_TTS_DICT_ERR_ACCENT', '«+» ставится прямо перед ударной гласной: д+ома, +Яндекс');
         if ($type === 'regex') {
             $re = self::regexOf($pattern, false);
             set_error_handler(function () { return true; });
             $ok = @preg_match($re, '');
             restore_error_handler();
-            if ($ok === false) return 'ошибка в регулярном выражении';
-            if (@preg_match($re, '') === 1) return 'выражение совпадает с пустой строкой';
+            if ($ok === false) return self::msg('PIPER_TTS_DICT_ERR_REGEX', 'ошибка в регулярном выражении');
+            if (@preg_match($re, '') === 1) return self::msg('PIPER_TTS_DICT_ERR_EMPTY_MATCH', 'выражение совпадает с пустой строкой');
         }
         return null;
     }
@@ -198,9 +205,11 @@ class PiperDictionary
 
     public static function export(array $rules)
     {
-        $lines = array(self::EXPORT_HEADER,
-            '# что<TAB>как читать<TAB>тип (word|text|regex)<TAB>регистр (0|1)<TAB>вкл (0|1)<TAB>язык (ru, пусто — все)<TAB>комментарий',
-            '# Достаточно двух первых полей: «слово<TAB>замена» — слово, без учёта регистра, для русского.');
+        $lines = array(
+            self::msg('PIPER_TTS_DICT_EXPORT_HEADER', self::EXPORT_HEADER),
+            self::msg('PIPER_TTS_DICT_EXPORT_COLUMNS', '# что<TAB>как читать<TAB>тип (word|text|regex)<TAB>регистр (0|1)<TAB>вкл (0|1)<TAB>язык (ru, пусто — все)<TAB>комментарий'),
+            self::msg('PIPER_TTS_DICT_EXPORT_HINT', '# Достаточно двух первых полей: «слово<TAB>замена» — слово, без учёта регистра, для русского.')
+        );
         foreach ($rules as $r) {
             $lines[] = implode("\t", array(self::clean($r['PATTERN'], false), self::clean($r['REPLACEMENT'], false), $r['MATCH_TYPE'],
                 (int)$r['CASE_SENSITIVE'], (int)$r['ACTIVE'], self::clean($r['LANG']), self::clean($r['NOTE'])));
@@ -231,7 +240,7 @@ class PiperDictionary
             } elseif (preg_match('/^(.*?)\s+=\s+(.*)$/u', $line, $m) || preg_match('/^(.*?)\s*=\s*(.*)$/u', $line, $m)) {
                 $f = array($m[1], $m[2]);
             } else {
-                $errors[] = "строка $no: нет разделителя (TAB или =)";
+                $errors[] = sprintf(self::msg('PIPER_TTS_DICT_ERR_LINE', 'строка %d: '), $no) . self::msg('PIPER_TTS_DICT_ERR_NO_SEP', 'нет разделителя (TAB или =)');
                 continue;
             }
             $f = array_pad($f, 7, '');
@@ -247,7 +256,7 @@ class PiperDictionary
                 'NOTE' => self::clean($f[6]),
             );
             $err = self::validate($r['MATCH_TYPE'], $r['PATTERN'], $r['REPLACEMENT']);
-            if ($err !== null) { $errors[] = "строка $no: $err"; continue; }
+            if ($err !== null) { $errors[] = sprintf(self::msg('PIPER_TTS_DICT_ERR_LINE', 'строка %d: '), $no) . $err; continue; }
             $rules[] = $r;
         }
         return array($rules, $errors);
