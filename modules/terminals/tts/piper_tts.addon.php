@@ -113,6 +113,9 @@ class piper_tts_addon extends tts_addon
 
     private function synthesizeLocal($cfg, $text, $wav)
     {
+        if (class_exists('piper_tts', false) && method_exists('piper_tts', 'speechReady')) {
+            $text = piper_tts::speechReady($text);
+        }
         $cmd = 'printf %s ' . escapeshellarg($text) . ' | ' .
             escapeshellarg($cfg['PIPER_BIN']) .
             ' --model ' . escapeshellarg($cfg['MODEL']) .

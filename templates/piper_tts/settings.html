@@ -43,8 +43,36 @@
   <div class="form-group">
    <label class="control-label col-lg-4"><#LANG_PIPER_TTS_SENTENCE_SILENCE#></label>
    <div class="col-lg-6">
-    <input type="range" name="sentence_silence" min="0" max="0.5" step="0.01" value="[#SENTENCE_SILENCE#]" class="form-control" oninput="document.getElementById('lbl_sentence_silence').textContent=this.value" style="display:inline-block;width:calc(100% - 50px);vertical-align:middle">
+    <input type="range" name="sentence_silence" min="0" max="2" step="0.01" value="[#SENTENCE_SILENCE#]" class="form-control" oninput="document.getElementById('lbl_sentence_silence').textContent=this.value" style="display:inline-block;width:calc(100% - 50px);vertical-align:middle">
     <span id="lbl_sentence_silence" style="display:inline-block;width:40px;text-align:center;font-weight:bold">[#SENTENCE_SILENCE#]</span>
+   </div>
+  </div>
+  <div class="form-group">
+   <label class="control-label col-lg-4"><#LANG_PIPER_TTS_PAUSE_COMMA#></label>
+   <div class="col-lg-6">
+    <input type="range" name="pause_comma" min="0" max="1.5" step="0.01" value="[#PAUSE_COMMA#]" class="form-control" oninput="document.getElementById('lbl_pause_comma').textContent=this.value" style="display:inline-block;width:calc(100% - 50px);vertical-align:middle">
+    <span id="lbl_pause_comma" style="display:inline-block;width:40px;text-align:center;font-weight:bold">[#PAUSE_COMMA#]</span>
+   </div>
+  </div>
+  <div class="form-group">
+   <label class="control-label col-lg-4"><#LANG_PIPER_TTS_PAUSE_COLON#></label>
+   <div class="col-lg-6">
+    <input type="range" name="pause_colon" min="0" max="1.5" step="0.01" value="[#PAUSE_COLON#]" class="form-control" oninput="document.getElementById('lbl_pause_colon').textContent=this.value" style="display:inline-block;width:calc(100% - 50px);vertical-align:middle">
+    <span id="lbl_pause_colon" style="display:inline-block;width:40px;text-align:center;font-weight:bold">[#PAUSE_COLON#]</span>
+   </div>
+  </div>
+  <div class="form-group">
+   <label class="control-label col-lg-4"><#LANG_PIPER_TTS_PAUSE_DASH#></label>
+   <div class="col-lg-6">
+    <input type="range" name="pause_dash" min="0" max="2" step="0.01" value="[#PAUSE_DASH#]" class="form-control" oninput="document.getElementById('lbl_pause_dash').textContent=this.value" style="display:inline-block;width:calc(100% - 50px);vertical-align:middle">
+    <span id="lbl_pause_dash" style="display:inline-block;width:40px;text-align:center;font-weight:bold">[#PAUSE_DASH#]</span>
+   </div>
+  </div>
+  <div class="form-group">
+   <label class="control-label col-lg-4"><#LANG_PIPER_TTS_PAUSE_ELLIPSIS#></label>
+   <div class="col-lg-6">
+    <input type="range" name="pause_ellipsis" min="0" max="2" step="0.01" value="[#PAUSE_ELLIPSIS#]" class="form-control" oninput="document.getElementById('lbl_pause_ellipsis').textContent=this.value" style="display:inline-block;width:calc(100% - 50px);vertical-align:middle">
+    <span id="lbl_pause_ellipsis" style="display:inline-block;width:40px;text-align:center;font-weight:bold">[#PAUSE_ELLIPSIS#]</span>
    </div>
   </div>
   <div class="form-group">
@@ -57,7 +85,7 @@
   <div class="form-group">
    <label class="control-label col-lg-4" for="piper_test_text"><#LANG_PIPER_TTS_TEST#></label>
    <div class="col-lg-6">
-    <textarea id="piper_test_text" class="form-control" rows="2">В Москве сейчас около +9°C, пасмурно, ощущается как +7°. Ветер слабый (~1,5 м/с), влажность высокая (~86%). На сегодня: облачно, местами слабый дождь, днём +8…+11°.</textarea>
+    <textarea id="piper_test_text" class="form-control" rows="2">31.12.2027 дома +21°C, а на улице -18°C и метель; проверь дверь на замке! Спальня, будильник и холодильник — проверь ещё раз: сервер 192.168.1.10:8080, пинг 12 мс, свободно 15 ГБ... Всё готово? Установите v4.1.7 до 1 февраля: цена 3 450,75 ₽, а в 2027 году скидка 15%! Позвони +7 900 123-45-67 после 18:00, если можешь; встреча 2027-12-31T18:30:00+03:00, код 45-67-89 — Wi-Fi пароль: восемь символов!</textarea>
     <button type="button" class="btn btn-default" style="margin-top:8px" onclick="piperTestSay();return false"><span class="glyphicon glyphicon-volume-up"></span> <#LANG_PIPER_TTS_TEST_BTN#></button>
     <button type="button" class="btn btn-default" style="margin-top:8px" onclick="piperTestExplain();return false"><span class="glyphicon glyphicon-search"></span> <#LANG_PIPER_TTS_EXPLAIN#></button>
     <div style="margin-top:6px"><span id="piper_test_status"></span></div>
@@ -98,6 +126,10 @@
   <script>
   document.getElementById('lbl_length_scale').textContent=document.getElementsByName('length_scale')[0].value;
   document.getElementById('lbl_sentence_silence').textContent=document.getElementsByName('sentence_silence')[0].value;
+  document.getElementById('lbl_pause_comma').textContent=document.getElementsByName('pause_comma')[0].value;
+  document.getElementById('lbl_pause_colon').textContent=document.getElementsByName('pause_colon')[0].value;
+  document.getElementById('lbl_pause_dash').textContent=document.getElementsByName('pause_dash')[0].value;
+  document.getElementById('lbl_pause_ellipsis').textContent=document.getElementsByName('pause_ellipsis')[0].value;
   document.getElementById('lbl_lead_silence').textContent=document.getElementsByName('lead_silence')[0].value;
   </script>
   <script>
@@ -110,6 +142,14 @@
    if(ls&&ls.value)p+='&length_scale='+encodeURIComponent(ls.value);
    var ss=document.getElementsByName('sentence_silence')[0];
    if(ss&&ss.value)p+='&sentence_silence='+encodeURIComponent(ss.value);
+   var pc=document.getElementsByName('pause_comma')[0];
+   if(pc&&pc.value)p+='&pause_comma='+encodeURIComponent(pc.value);
+   var pcl=document.getElementsByName('pause_colon')[0];
+   if(pcl&&pcl.value)p+='&pause_colon='+encodeURIComponent(pcl.value);
+   var pd=document.getElementsByName('pause_dash')[0];
+   if(pd&&pd.value)p+='&pause_dash='+encodeURIComponent(pd.value);
+   var pe=document.getElementsByName('pause_ellipsis')[0];
+   if(pe&&pe.value)p+='&pause_ellipsis='+encodeURIComponent(pe.value);
    var lsd=document.getElementsByName('lead_silence')[0];
    if(lsd&&lsd.value)p+='&lead_silence='+encodeURIComponent(lsd.value);
    return p;
