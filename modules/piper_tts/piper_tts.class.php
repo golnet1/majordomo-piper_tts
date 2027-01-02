@@ -2153,6 +2153,7 @@ EOD;
                 'event'    => 'SAYTO',
                 'destination' => $destination,
                 'message'  => $message,
+                'tts_engine' => 'piper_tts',
             ));
             if (function_exists('DebMes')) {
                 DebMes("piper_tts: SAY_CACHED_READY sent dest=$destination url=$url", 'piper_tts');
